@@ -4,25 +4,32 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const mainMenu = document.getElementById("mainMenu");
+  const infoPanel = document.getElementById("infoPanel");
+  const infoTitle = document.getElementById("infoTitle");
+  const infoBody = document.getElementById("infoBody");
+  const hud = document.getElementById("hud");
+
   const PALETTE = {
-    bgDeep: "#0b241e",
-    bgSurface: "#12352c",
+    bgDeep: "#071915",
+    bgSurface: "#0e2c24",
     emeraldMid: "#1e5948",
     emeraldBright: "#2fa884",
     amberWarm: "#f4a261",
     amberGold: "#e9c46a",
     coralWarm: "#e76f51",
     coralSoft: "#f28b70",
-    cream: "#fdf8f0",
+    metalLight: "#f6dfa4",
+    metalMid: "#d4a359",
+    leadDark: "#061310",
   };
 
   const state = {
     width: 0,
     height: 0,
     dpr: 1,
+    time: 0,
     lastTime: 0,
-    pointer: { x: 0, y: 0, active: false },
-    nodes: [],
   };
 
   function resizeCanvas() {
@@ -34,129 +41,170 @@
     canvas.width = Math.floor(state.width * state.dpr);
     canvas.height = Math.floor(state.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+  }
 
-    if (state.nodes.length === 0) {
-      initNodes();
+  function drawRoseRing(cx, cy, innerR, outerR, segments, rotation, colors, alpha) {
+    const step = (Math.PI * 2) / segments;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation);
+
+    for (let i = 0; i < segments; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step;
+      const midA = (a0 + a1) * 0.5;
+
+      // Stained-glass petal/wedge
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, a0, a1);
+      ctx.arc(0, 0, innerR, a1, a0, true);
+      ctx.closePath();
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+
+      // Lead came & warm metallic highlight
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = PALETTE.leadDark;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Inner lancet arch detail
+      const tipR = outerR * 0.94;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.quadraticCurveTo(
+        Math.cos(midA) * tipR,
+        Math.sin(midA) * tipR,
+        Math.cos(a1) * innerR,
+        Math.sin(a1) * innerR
+      );
+      ctx.globalAlpha = 0.35;
+      ctx.strokeStyle = PALETTE.metalLight;
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
+
+    ctx.restore();
   }
 
-  function initNodes() {
-    const colors = [
-      PALETTE.emeraldBright,
-      PALETTE.amberGold,
-      PALETTE.amberWarm,
-      PALETTE.coralWarm,
-      PALETTE.coralSoft,
-    ];
-    const count = 24;
-    state.nodes = Array.from({ length: count }, (_, i) => ({
-      x: Math.random() * state.width,
-      y: Math.random() * state.height,
-      vx: (Math.random() - 0.5) * 40,
-      vy: (Math.random() - 0.5) * 40,
-      radius: 6 + (i % 4) * 4,
-      color: colors[i % colors.length],
-    }));
-  }
+  function renderRoseWindow() {
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    const maxR = Math.hypot(state.width, state.height) * 0.52;
+    const t = state.time;
 
-  function update(dt) {
-    for (const node of state.nodes) {
-      if (state.pointer.active) {
-        const dx = state.pointer.x - node.x;
-        const dy = state.pointer.y - node.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 1 && dist < 220) {
-          const force = (1 - dist / 220) * 120;
-          node.vx += (dx / dist) * force * dt;
-          node.vy += (dy / dist) * force * dt;
-        }
-      }
-
-      node.x += node.vx * dt;
-      node.y += node.vy * dt;
-
-      // Gentle damping
-      node.vx *= 0.992;
-      node.vy *= 0.992;
-
-      // Wrap or bounce within responsive bounds
-      if (node.x < node.radius) {
-        node.x = node.radius;
-        node.vx = Math.abs(node.vx);
-      } else if (node.x > state.width - node.radius) {
-        node.x = state.width - node.radius;
-        node.vx = -Math.abs(node.vx);
-      }
-
-      if (node.y < node.radius) {
-        node.y = node.radius;
-        node.vy = Math.abs(node.vy);
-      } else if (node.y > state.height - node.radius) {
-        node.y = state.height - node.radius;
-        node.vy = -Math.abs(node.vy);
-      }
-    }
-  }
-
-  function render() {
     ctx.clearRect(0, 0, state.width, state.height);
 
-    // Subtle emerald grid
-    ctx.strokeStyle = "rgba(47, 168, 132, 0.08)";
-    ctx.lineWidth = 1;
-    const step = 48;
-    for (let x = 0; x < state.width; x += step) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, state.height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < state.height; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(state.width, y);
-      ctx.stroke();
-    }
+    // Warm radial backlight behind the stained glass
+    const glow = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
+    glow.addColorStop(0, "rgba(233, 196, 106, 0.22)");
+    glow.addColorStop(0.45, "rgba(47, 168, 132, 0.14)");
+    glow.addColorStop(0.8, "rgba(231, 111, 81, 0.1)");
+    glow.addColorStop(1, "rgba(7, 25, 21, 0.95)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, state.width, state.height);
 
-    // Draw nodes
-    for (const node of state.nodes) {
-      ctx.beginPath();
-      ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
-      ctx.fillStyle = node.color;
-      ctx.fill();
-    }
+    // Outer ring
+    drawRoseRing(
+      cx,
+      cy,
+      maxR * 0.62,
+      maxR * 0.95,
+      24,
+      t * 0.04,
+      [PALETTE.emeraldMid, PALETTE.coralWarm, PALETTE.amberWarm, PALETTE.emeraldBright],
+      0.34
+    );
+
+    // Middle ring (counter-rotating)
+    drawRoseRing(
+      cx,
+      cy,
+      maxR * 0.34,
+      maxR * 0.62,
+      16,
+      -t * 0.07,
+      [PALETTE.amberGold, PALETTE.emeraldBright, PALETTE.coralSoft],
+      0.42
+    );
+
+    // Inner ring
+    drawRoseRing(
+      cx,
+      cy,
+      maxR * 0.12,
+      maxR * 0.34,
+      12,
+      t * 0.11,
+      [PALETTE.coralWarm, PALETTE.amberGold, PALETTE.emeraldMid],
+      0.5
+    );
+
+    // Center oculus
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * 0.12, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.amberGold;
+    ctx.globalAlpha = 0.45 + Math.sin(t * 1.4) * 0.08;
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = PALETTE.metalMid;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
   }
 
   function loop(timestamp) {
     if (!state.lastTime) state.lastTime = timestamp;
     const dt = Math.min((timestamp - state.lastTime) / 1000, 0.05);
     state.lastTime = timestamp;
+    state.time += dt;
 
-    update(dt);
-    render();
+    renderRoseWindow();
     requestAnimationFrame(loop);
   }
 
-  // Pointer & touch events
-  function updatePointer(e) {
-    const rect = canvas.getBoundingClientRect();
-    state.pointer.x = e.clientX - rect.left;
-    state.pointer.y = e.clientY - rect.top;
+  // Menu interactions
+  function openInfo(title, body) {
+    infoTitle.textContent = title;
+    infoBody.textContent = body;
+    mainMenu.classList.add("is-hidden");
+    infoPanel.classList.remove("is-hidden");
+    infoPanel.setAttribute("aria-hidden", "false");
   }
 
-  canvas.addEventListener("pointerdown", (e) => {
-    state.pointer.active = true;
-    updatePointer(e);
+  function closeInfo() {
+    infoPanel.classList.add("is-hidden");
+    infoPanel.setAttribute("aria-hidden", "true");
+    mainMenu.classList.remove("is-hidden");
+  }
+
+  document.getElementById("btnPlay").addEventListener("click", () => {
+    mainMenu.classList.add("is-hidden");
+    hud.classList.remove("is-hidden");
   });
 
-  canvas.addEventListener("pointermove", (e) => {
-    if (state.pointer.active) {
-      updatePointer(e);
-    }
+  document.getElementById("btnHowTo").addEventListener("click", () => {
+    openInfo(
+      "How to Play",
+      "Guide the bimetallic shards through the rose window. Align emerald, amber, and coral facets to resonate."
+    );
   });
 
-  window.addEventListener("pointerup", () => {
-    state.pointer.active = false;
+  document.getElementById("btnSettings").addEventListener("click", () => {
+    openInfo(
+      "Settings",
+      "Audio and visual resonance controls will appear here. Enjoy the stained-glass rose window in full-screen."
+    );
+  });
+
+  document.getElementById("btnCloseInfo").addEventListener("click", closeInfo);
+
+  document.getElementById("btnMenu").addEventListener("click", () => {
+    hud.classList.add("is-hidden");
+    mainMenu.classList.remove("is-hidden");
   });
 
   window.addEventListener("resize", resizeCanvas);

@@ -1,7 +1,7 @@
 :root {
   /* Warm Emerald, Amber & Coral Palette */
-  --bg-deep: #0b241e;
-  --bg-surface: #12352c;
+  --bg-deep: #071915;
+  --bg-surface: #0e2c24;
   --emerald-mid: #1e5948;
   --emerald-bright: #2fa884;
   --amber-warm: #f4a261;
@@ -9,6 +9,12 @@
   --coral-warm: #e76f51;
   --coral-soft: #f28b70;
   --text-cream: #fdf8f0;
+
+  /* Warm Metallic Accents */
+  --metal-light: #f6dfa4;
+  --metal-mid: #d4a359;
+  --metal-dark: #8c6229;
+  --metal-shadow: rgba(5, 16, 13, 0.85);
 }
 
 *,
@@ -26,7 +32,7 @@ body {
   overflow: hidden;
   background-color: var(--bg-deep);
   color: var(--text-cream);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -45,27 +51,181 @@ body {
   width: 100%;
   height: 100%;
   touch-action: none;
-  cursor: crosshair;
 }
 
+/* Menu Overlay */
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  z-index: 20;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+.menu-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.menu-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 2.25rem 2rem;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(14, 44, 36, 0.9), rgba(7, 25, 21, 0.94));
+  border: 1.5px solid var(--metal-mid);
+  border-radius: 18px;
+  box-shadow:
+    0 20px 50px var(--metal-shadow),
+    inset 0 1px 0 rgba(246, 223, 164, 0.35),
+    inset 0 -1px 0 rgba(140, 98, 41, 0.4);
+  backdrop-filter: blur(10px);
+}
+
+.menu-crest {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    var(--emerald-bright),
+    var(--amber-gold),
+    var(--coral-warm),
+    var(--amber-warm),
+    var(--emerald-bright)
+  );
+  border: 2px solid var(--metal-light);
+  box-shadow: 0 0 18px rgba(233, 196, 106, 0.35);
+}
+
+.game-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.85rem, 5vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  background: linear-gradient(180deg, var(--metal-light) 0%, var(--amber-gold) 52%, var(--amber-warm) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.65));
+}
+
+.game-subtitle {
+  margin-top: 0.45rem;
+  margin-bottom: 1.85rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(253, 248, 240, 0.78);
+}
+
+/* Readable Metallic Buttons */
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.btn {
+  width: 100%;
+  padding: 0.9rem 1.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--metal-light);
+  outline-offset: 3px;
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.btn-primary {
+  color: #13110c;
+  background: linear-gradient(180deg, var(--metal-light) 0%, var(--amber-gold) 55%, var(--metal-mid) 100%);
+  border: 1px solid var(--metal-light);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    0 8px 22px rgba(244, 162, 97, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.btn-secondary {
+  color: var(--text-cream);
+  background: linear-gradient(180deg, rgba(30, 89, 72, 0.75) 0%, rgba(14, 44, 36, 0.9) 100%);
+  border: 1px solid rgba(212, 163, 89, 0.65);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(246, 223, 164, 0.2);
+}
+
+.btn-secondary:hover {
+  border-color: var(--metal-light);
+  background: linear-gradient(180deg, rgba(47, 168, 132, 0.45) 0%, rgba(18, 53, 44, 0.92) 100%);
+}
+
+/* Info Card */
+.info-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  color: var(--metal-light);
+  margin-bottom: 0.85rem;
+}
+
+.info-body {
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: rgba(253, 248, 240, 0.9);
+  margin-bottom: 1.5rem;
+}
+
+/* In-game HUD */
 .hud {
   position: absolute;
   top: 1rem;
   left: 1rem;
-  pointer-events: none;
-  z-index: 10;
+  z-index: 15;
+  transition: opacity 0.25s ease;
 }
 
-.hud-badge {
-  display: inline-block;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.78rem;
+.hud.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-btn {
+  padding: 0.5rem 1rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-cream);
-  background: rgba(18, 53, 44, 0.72);
-  border: 1px solid rgba(233, 196, 106, 0.35);
+  color: var(--metal-light);
+  background: rgba(14, 44, 36, 0.85);
+  border: 1px solid var(--metal-mid);
   border-radius: 999px;
+  cursor: pointer;
   backdrop-filter: blur(6px);
+}
+
+.hud-btn:hover {
+  border-color: var(--metal-light);
 }
