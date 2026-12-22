@@ -98,6 +98,7 @@
     danger: 0,
     timeLeft: 120,
     moves: 0,
+    stageFade: 1,
     draggingJoint: -1,
     joints: [],
     beam: {
@@ -127,6 +128,7 @@
     state.danger = 0;
     state.isFailed = false;
     state.moves = 0;
+    state.stageFade = 1;
     state.timeLeft = stage.isTutorial ? 120 : state.stageIndex === 1 ? 75 : 65;
     state.thermal.temp = state.thermal.ambient;
     state.thermal.latchTriggered = false;
@@ -500,6 +502,20 @@
       );
     }
 
+    // Subtle sweeping stained-glass light ray
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const sweepAngle = t * 0.22;
+    const sx = cx + Math.cos(sweepAngle) * maxR * 0.45;
+    const sy = cy + Math.sin(sweepAngle) * maxR * 0.45;
+    const sweepGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, maxR * 0.75);
+    sweepGrad.addColorStop(0, "rgba(246, 223, 164, 0.14)");
+    sweepGrad.addColorStop(0.5, "rgba(244, 162, 97, 0.05)");
+    sweepGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = sweepGrad;
+    ctx.fillRect(0, 0, state.width, state.height);
+    ctx.restore();
+
     // Decorative outer border
     drawDecorativeBorder(cx, cy, maxR, t);
 
@@ -523,6 +539,15 @@
       renderCircuitLatches(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
+    }
+
+    // Smooth stage transition fade-in
+    if (state.stageFade > 0.005) {
+      ctx.save();
+      ctx.fillStyle = "#071915";
+      ctx.globalAlpha = state.stageFade;
+      ctx.fillRect(0, 0, state.width, state.height);
+      ctx.restore();
     }
   }
 
@@ -860,6 +885,9 @@
     const dt = Math.min((timestamp - state.lastTime) / 1000, 0.05);
     state.lastTime = timestamp;
     state.time += dt;
+    if (state.stageFade > 0) {
+      state.stageFade = Math.max(0, state.stageFade - dt * 2.4);
+    }
 
     updateNetwork(dt);
     renderRoseWindow();
