@@ -166,6 +166,7 @@
     stageFade: 1,
     draggingJoint: -1,
     joints: [],
+    particles: [],
     beam: {
       angle: 0,
       angularVel: 0,
@@ -229,6 +230,31 @@
   }
 
   function normalizeAngleDiff(a, b) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 45 + Math.random() * 90;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 1,
+        color,
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+      p.life -= dt * 1.6;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+  }
     let d = (a - b) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
@@ -291,6 +317,7 @@
     updateThermal(dt);
     updateDanger(dt);
     updateTimer(dt);
+    updateParticles(dt);
     updateTutorialBanner();
   }
 
@@ -354,7 +381,7 @@
   function updateDanger(dt) {
     const misaligned = state.joints.filter((j) => !j.aligned).length;
     const stage = STAGES[state.stageIndex];
-    const rate = stage.isTutorial ? 4.5 : 8.5;
+    const rate = stage.isTutorial ? 3.8 : 7.0;
 
     if (misaligned > 0) {
       state.danger = Math.min(100, state.danger + misaligned * rate * dt);
@@ -433,6 +460,15 @@
       if (shouldActivate && !j.latchActive) {
         j.latchPulse = 1;
         SoundFX.playLatch();
+        const cx = state.width * 0.5;
+        const cy = state.height * 0.5;
+        const maxR = Math.min(state.width, state.height) * 0.46;
+        spawnSparks(
+          cx + Math.cos(j.targetAngle) * maxR * 0.86,
+          cy + Math.sin(j.targetAngle) * maxR * 0.86,
+          PALETTE.goldPale,
+          14
+        );
       }
       j.latchActive = shouldActivate;
       if (j.latchActive) latchedCount++;
@@ -665,6 +701,7 @@
       renderCircuitLatches(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
+      renderParticles();
     }
 
     // Smooth stage transition fade-in
@@ -673,6 +710,18 @@
       ctx.fillStyle = "#071915";
       ctx.globalAlpha = state.stageFade;
       ctx.fillRect(0, 0, state.width, state.height);
+      ctx.restore();
+    }
+  }
+
+  function renderParticles() {
+    for (const p of state.particles) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3.2 * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fill();
       ctx.restore();
     }
   }
@@ -1044,8 +1093,9 @@
     const timeBonus = Math.round(state.timeLeft * 12);
     const movePenalty = state.moves * 15;
     const score = isVictory ? Math.max(100, 500 + timeBonus - movePenalty) : 0;
+    const stars = !isVictory ? "" : score >= 1100 ? " ★★★" : score >= 750 ? " ★★☆" : " ★☆☆";
 
-    resultTitle.textContent = title;
+    resultTitle.textContent = title + stars;
     resultBody.textContent = body;
     resultScore.textContent = `Final Score: ${score}`;
     resultCard.classList.toggle("result-victory", isVictory);
