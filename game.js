@@ -10,6 +10,7 @@
   const infoBody = document.getElementById("infoBody");
   const hud = document.getElementById("hud");
   const btnStage = document.getElementById("btnStage");
+  const alignStatus = document.getElementById("alignStatus");
 
   const PALETTE = {
     leadDark: "#061310",
@@ -71,7 +72,46 @@
     time: 0,
     lastTime: 0,
     stageIndex: 0,
+    isPlaying: false,
+    draggingJoint: -1,
+    joints: [],
   };
+
+  const JOINT_COUNT = 4;
+  const ALIGN_TOLERANCE = 0.09; // radians
+
+  function initNetwork() {
+    state.joints = Array.from({ length: JOINT_COUNT }, (_, i) => {
+      const targetAngle = (i * Math.PI * 2) / JOINT_COUNT + Math.PI / 4;
+      const offset = (i % 2 === 0 ? 1 : -1) * (0.35 + i * 0.12);
+      return {
+        angle: targetAngle + offset,
+        targetAngle,
+        pivotRadiusRatio: 0.24,
+        jointRadiusRatio: 0.62,
+        aligned: false,
+      };
+    });
+    updateAlignmentStatus();
+  }
+
+  function normalizeAngleDiff(a, b) {
+    let d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function updateAlignmentStatus() {
+    let alignedCount = 0;
+    for (const j of state.joints) {
+      j.aligned = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE;
+      if (j.aligned) alignedCount++;
+    }
+    if (alignStatus) {
+      alignStatus.textContent = `Aligned: ${alignedCount} / ${JOINT_COUNT}`;
+    }
+  }
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
@@ -234,6 +274,119 @@
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.restore();
+
+    if (state.isPlaying) {
+      renderBimetallicNetwork(cx, cy, maxR);
+    }
+  }
+
+  function renderBimetallicNetwork(cx, cy, maxR) {
+    // 1. Clearly visible alignment guides
+    for (const j of state.joints) {
+      const tx = cx + Math.cos(j.targetAngle) * maxR * j.jointRadiusRatio;
+      const ty = cy + Math.sin(j.targetAngle) * maxR * j.jointRadiusRatio;
+      const px = cx + Math.cos(j.targetAngle) * maxR * j.pivotRadiusRatio;
+      const py = cy + Math.sin(j.targetAngle) * maxR * j.pivotRadiusRatio;
+
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = j.aligned ? PALETTE.greenJade : PALETTE.goldPale;
+      ctx.globalAlpha = j.aligned ? 0.85 : 0.45;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Target socket ring
+      ctx.beginPath();
+      ctx.arc(tx, ty, 15, 0, Math.PI * 2);
+      ctx.strokeStyle = j.aligned ? PALETTE.greenJade : PALETTE.goldPale;
+      ctx.globalAlpha = j.aligned ? 0.95 : 0.55;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Connected bimetallic segments between adjacent joints
+    ctx.save();
+    for (let i = 0; i < state.joints.length; i++) {
+      const a = state.joints[i];
+      const b = state.joints[(i + 1) % state.joints.length];
+      const ax = cx + Math.cos(a.angle) * maxR * a.jointRadiusRatio;
+      const ay = cy + Math.sin(a.angle) * maxR * a.jointRadiusRatio;
+      const bx = cx + Math.cos(b.angle) * maxR * b.jointRadiusRatio;
+      const by = cy + Math.sin(b.angle) * maxR * b.jointRadiusRatio;
+
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.strokeStyle = PALETTE.metalMid;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.85;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.strokeStyle = PALETTE.metalLight;
+      ctx.lineWidth = 1.2;
+      ctx.globalAlpha = 0.7;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 3. Pivot points, bimetallic arms, and interactive joints
+    for (let i = 0; i < state.joints.length; i++) {
+      const j = state.joints[i];
+      const px = cx + Math.cos(j.angle) * maxR * j.pivotRadiusRatio;
+      const py = cy + Math.sin(j.angle) * maxR * j.pivotRadiusRatio;
+      const jx = cx + Math.cos(j.angle) * maxR * j.jointRadiusRatio;
+      const jy = cy + Math.sin(j.angle) * maxR * j.jointRadiusRatio;
+
+      // Bimetallic arm (warm gold + copper)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(jx, jy);
+      ctx.strokeStyle = PALETTE.orangeCopper;
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(jx, jy);
+      ctx.strokeStyle = PALETTE.goldWarm;
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.restore();
+
+      // Pivot hub
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.leadDark;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.metalMid;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Interactive joint handle
+      const isDragging = state.draggingJoint === i;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(jx, jy, isDragging ? 13 : 11, 0, Math.PI * 2);
+      ctx.fillStyle = j.aligned ? PALETTE.greenJade : PALETTE.orangeAmber;
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.metalLight;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function loop(timestamp) {
@@ -262,6 +415,8 @@
   }
 
   document.getElementById("btnPlay").addEventListener("click", () => {
+    state.isPlaying = true;
+    initNetwork();
     mainMenu.classList.add("is-hidden");
     hud.classList.remove("is-hidden");
   });
@@ -283,6 +438,8 @@
   document.getElementById("btnCloseInfo").addEventListener("click", closeInfo);
 
   document.getElementById("btnMenu").addEventListener("click", () => {
+    state.isPlaying = false;
+    state.draggingJoint = -1;
     hud.classList.add("is-hidden");
     mainMenu.classList.remove("is-hidden");
   });
@@ -290,6 +447,51 @@
   btnStage.addEventListener("click", () => {
     state.stageIndex = (state.stageIndex + 1) % STAGES.length;
     btnStage.textContent = STAGES[state.stageIndex].name;
+    initNetwork();
+  });
+
+  // Interactive joint dragging
+  function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!state.isPlaying) return;
+    const pos = getPointerPos(e);
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    const maxR = Math.min(state.width, state.height) * 0.46;
+
+    for (let i = 0; i < state.joints.length; i++) {
+      const j = state.joints[i];
+      const jx = cx + Math.cos(j.angle) * maxR * j.jointRadiusRatio;
+      const jy = cy + Math.sin(j.angle) * maxR * j.jointRadiusRatio;
+      if (Math.hypot(pos.x - jx, pos.y - jy) <= 24) {
+        state.draggingJoint = i;
+        canvas.setPointerCapture(e.pointerId);
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!state.isPlaying || state.draggingJoint === -1) return;
+    const pos = getPointerPos(e);
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    const j = state.joints[state.draggingJoint];
+    j.angle = Math.atan2(pos.y - cy, pos.x - cx);
+
+    // Gentle magnetic snap when close to target
+    if (Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE * 0.65) {
+      j.angle = j.targetAngle;
+    }
+    updateAlignmentStatus();
+  });
+
+  window.addEventListener("pointerup", () => {
+    state.draggingJoint = -1;
   });
 
   if (typeof ResizeObserver !== "undefined") {
