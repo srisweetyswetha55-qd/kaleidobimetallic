@@ -12,6 +12,7 @@
   const btnStage = document.getElementById("btnStage");
   const alignStatus = document.getElementById("alignStatus");
   const heatStatus = document.getElementById("heatStatus");
+  const dangerStatus = document.getElementById("dangerStatus");
   const tutorialBanner = document.getElementById("tutorialBanner");
 
   const PALETTE = {
@@ -89,6 +90,8 @@
     lastTime: 0,
     stageIndex: 0,
     isPlaying: false,
+    isFailed: false,
+    danger: 0,
     draggingJoint: -1,
     joints: [],
     beam: {
@@ -115,6 +118,10 @@
   function initNetwork() {
     const stage = STAGES[state.stageIndex];
     const count = stage.jointCount;
+    state.danger = 0;
+    state.isFailed = false;
+    state.thermal.temp = state.thermal.ambient;
+    state.thermal.latchTriggered = false;
     const splitAngles = [Math.PI - 0.45, Math.PI + 0.45, -0.45, 0.45];
     state.joints = Array.from({ length: count }, (_, i) => {
       const targetAngle = stage.splitLanes
@@ -199,7 +206,37 @@
     updateAlignmentStatus();
     updateBeam(dt);
     updateThermal(dt);
+    updateDanger(dt);
     updateTutorialBanner();
+  }
+
+  function updateDanger(dt) {
+    const misaligned = state.joints.filter((j) => !j.aligned).length;
+    const stage = STAGES[state.stageIndex];
+    const rate = stage.isTutorial ? 4.5 : 8.5;
+
+    if (misaligned > 0) {
+      state.danger = Math.min(100, state.danger + misaligned * rate * dt);
+    } else {
+      state.danger = Math.max(0, state.danger - 14 * dt);
+    }
+
+    if (dangerStatus) {
+      const pct = Math.round(state.danger);
+      dangerStatus.textContent = pct >= 60 ? `Danger: ${pct}% [CRITICAL]` : `Danger: ${pct}%`;
+    }
+
+    if (state.danger >= 100 && !state.isFailed) {
+      state.isFailed = true;
+      state.isPlaying = false;
+      state.draggingJoint = -1;
+      hud.classList.add("is-hidden");
+      tutorialBanner.classList.add("is-hidden");
+      openInfo(
+        "Symmetry Fractured",
+        "Misaligned symmetry axes were ignored too long, shattering the crystal payload. Click Back to return to the menu or retry."
+      );
+    }
   }
 
   function updateThermal(dt) {
@@ -431,12 +468,27 @@
     ctx.restore();
 
     if (state.isPlaying) {
+      renderDangerOverlay(cx, cy, maxR);
       renderSplitLanes(cx, cy, maxR);
       renderActivationZones(cx, cy, maxR);
       renderCircuitLatches(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
     }
+  }
+
+  function renderDangerOverlay(cx, cy, maxR) {
+    if (state.danger < 15) return;
+    const intensity = (state.danger - 15) / 85;
+    const pulse = 0.65 + Math.sin(state.time * (4 + intensity * 8)) * 0.35;
+
+    ctx.save();
+    const grad = ctx.createRadialGradient(cx, cy, maxR * 0.55, cx, cy, maxR * 1.25);
+    grad.addColorStop(0, "rgba(231, 111, 81, 0)");
+    grad.addColorStop(1, `rgba(231, 111, 81, ${(intensity * 0.42 * pulse).toFixed(3)})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, state.width, state.height);
+    ctx.restore();
   }
 
   function renderSplitLanes(cx, cy, maxR) {
