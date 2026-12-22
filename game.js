@@ -79,16 +79,23 @@
 
   const JOINT_COUNT = 4;
   const ALIGN_TOLERANCE = 0.09; // radians
+  const RADIUS_TOLERANCE = 0.06;
 
   function initNetwork() {
     state.joints = Array.from({ length: JOINT_COUNT }, (_, i) => {
       const targetAngle = (i * Math.PI * 2) / JOINT_COUNT + Math.PI / 4;
       const offset = (i % 2 === 0 ? 1 : -1) * (0.35 + i * 0.12);
+      const startRadius = 0.52 + (i % 2) * 0.16;
       return {
         angle: targetAngle + offset,
+        desiredAngle: targetAngle + offset,
         targetAngle,
         pivotRadiusRatio: 0.24,
-        jointRadiusRatio: 0.62,
+        jointRadiusRatio: startRadius,
+        desiredRadiusRatio: startRadius,
+        targetRadiusRatio: 0.62,
+        bend: 0,
+        desiredBend: 0,
         aligned: false,
       };
     });
@@ -105,12 +112,28 @@
   function updateAlignmentStatus() {
     let alignedCount = 0;
     for (const j of state.joints) {
-      j.aligned = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE;
+      const angleOk = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE;
+      const radiusOk = Math.abs(j.jointRadiusRatio - j.targetRadiusRatio) <= RADIUS_TOLERANCE;
+      j.aligned = angleOk && radiusOk;
       if (j.aligned) alignedCount++;
     }
     if (alignStatus) {
       alignStatus.textContent = `Aligned: ${alignedCount} / ${JOINT_COUNT}`;
     }
+  }
+
+  function updateNetwork(dt) {
+    if (!state.isPlaying) return;
+    const smooth = 1 - Math.exp(-18 * dt);
+    for (const j of state.joints) {
+      const diff = normalizeAngleDiff(j.desiredAngle, j.angle);
+      j.angle += diff * smooth;
+      j.jointRadiusRatio += (j.desiredRadiusRatio - j.jointRadiusRatio) * smooth;
+      j.bend += (j.desiredBend - j.bend) * smooth;
+      // Gentle spring-back on bend when not actively bent
+      j.desiredBend *= Math.exp(-3.5 * dt);
+    }
+    updateAlignmentStatus();
   }
 
   function resizeCanvas() {
@@ -283,8 +306,8 @@
   function renderBimetallicNetwork(cx, cy, maxR) {
     // 1. Clearly visible alignment guides
     for (const j of state.joints) {
-      const tx = cx + Math.cos(j.targetAngle) * maxR * j.jointRadiusRatio;
-      const ty = cy + Math.sin(j.targetAngle) * maxR * j.jointRadiusRatio;
+      const tx = cx + Math.cos(j.targetAngle) * maxR * j.targetRadiusRatio;
+      const ty = cy + Math.sin(j.targetAngle) * maxR * j.targetRadiusRatio;
       const px = cx + Math.cos(j.targetAngle) * maxR * j.pivotRadiusRatio;
       const py = cy + Math.sin(j.targetAngle) * maxR * j.pivotRadiusRatio;
 
@@ -345,11 +368,14 @@
       const jx = cx + Math.cos(j.angle) * maxR * j.jointRadiusRatio;
       const jy = cy + Math.sin(j.angle) * maxR * j.jointRadiusRatio;
 
-      // Bimetallic arm (warm gold + copper)
+      // Bimetallic arm (warm gold + copper) with smooth bend
+      const midX = (px + jx) * 0.5 - Math.sin(j.angle) * j.bend * 34;
+      const midY = (py + jy) * 0.5 + Math.cos(j.angle) * j.bend * 34;
+
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(px, py);
-      ctx.lineTo(jx, jy);
+      ctx.quadraticCurveTo(midX, midY, jx, jy);
       ctx.strokeStyle = PALETTE.orangeCopper;
       ctx.lineWidth = 7;
       ctx.lineCap = "round";
@@ -357,7 +383,7 @@
 
       ctx.beginPath();
       ctx.moveTo(px, py);
-      ctx.lineTo(jx, jy);
+      ctx.quadraticCurveTo(midX, midY, jx, jy);
       ctx.strokeStyle = PALETTE.goldWarm;
       ctx.lineWidth = 3;
       ctx.lineCap = "round";
@@ -395,6 +421,7 @@
     state.lastTime = timestamp;
     state.time += dt;
 
+    updateNetwork(dt);
     renderRoseWindow();
     requestAnimationFrame(loop);
   }
@@ -480,17 +507,51 @@
     const pos = getPointerPos(e);
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
+    const maxR = Math.min(state.width, state.height) * 0.46;
     const j = state.joints[state.draggingJoint];
-    j.angle = Math.atan2(pos.y - cy, pos.x - cx);
+
+    const dx = pos.x - cx;
+    const dy = pos.y - cy;
+    const newAngle = Math.atan2(dy, dx);
+    const angleDelta = normalizeAngleDiff(newAngle, j.desiredAngle);
+
+    j.desiredAngle = newAngle;
+    j.desiredRadiusRatio = Math.max(0.34, Math.min(0.86, Math.hypot(dx, dy) / maxR));
+    j.desiredBend = Math.max(-1, Math.min(1, j.desiredBend + angleDelta * 1.8));
 
     // Gentle magnetic snap when close to target
-    if (Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE * 0.65) {
-      j.angle = j.targetAngle;
+    if (
+      Math.abs(normalizeAngleDiff(j.desiredAngle, j.targetAngle)) <= ALIGN_TOLERANCE * 0.65 &&
+      Math.abs(j.desiredRadiusRatio - j.targetRadiusRatio) <= RADIUS_TOLERANCE * 0.65
+    ) {
+      j.desiredAngle = j.targetAngle;
+      j.desiredRadiusRatio = j.targetRadiusRatio;
     }
-    updateAlignmentStatus();
   });
 
+  canvas.addEventListener("wheel", (e) => {
+    if (!state.isPlaying) return;
+    e.preventDefault();
+    const pos = getPointerPos(e);
+    const cx = state.width * 0.5;
+    const cy = state.height * 0.5;
+    const maxR = Math.min(state.width, state.height) * 0.46;
+
+    for (const j of state.joints) {
+      const jx = cx + Math.cos(j.angle) * maxR * j.jointRadiusRatio;
+      const jy = cy + Math.sin(j.angle) * maxR * j.jointRadiusRatio;
+      if (Math.hypot(pos.x - jx, pos.y - jy) <= 36) {
+        j.desiredBend = Math.max(-1, Math.min(1, j.desiredBend + Math.sign(e.deltaY) * 0.25));
+        break;
+      }
+    }
+  }, { passive: false });
+
   window.addEventListener("pointerup", () => {
+    state.draggingJoint = -1;
+  });
+
+  window.addEventListener("pointercancel", () => {
     state.draggingJoint = -1;
   });
 
