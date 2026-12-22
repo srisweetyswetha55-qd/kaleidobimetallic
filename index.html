@@ -9,7 +9,14 @@
 </head>
 <body>
   <main class="game-shell">
-    <canvas id="gameCanvas" aria-label="Kaleido Bimetallic animated background"></canvas>
+    <div class="canvas-stage">
+      <canvas id="gameCanvas" aria-label="Kaleido Bimetallic animated background"></canvas>
+
+      <!-- In-game HUD -->
+      <div id="hud" class="hud is-hidden" aria-live="polite">
+        <button id="btnMenu" class="hud-btn" type="button">Menu</button>
+      </div>
+    </div>
 
     <!-- Main Menu Overlay -->
     <section id="mainMenu" class="menu-overlay" aria-label="Main Menu">
@@ -36,11 +43,6 @@
         <button id="btnCloseInfo" class="btn btn-primary" type="button">Back</button>
       </div>
     </section>
-
-    <!-- In-game HUD -->
-    <div id="hud" class="hud is-hidden" aria-live="polite">
-      <button id="btnMenu" class="hud-btn" type="button">Menu</button>
-    </div>
   </main>
 </body>
 </html>

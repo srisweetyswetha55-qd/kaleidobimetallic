@@ -34,12 +34,14 @@
 
   function resizeCanvas() {
     const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
     state.dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.width = rect.width;
     state.height = rect.height;
 
-    canvas.width = Math.floor(state.width * state.dpr);
-    canvas.height = Math.floor(state.height * state.dpr);
+    canvas.width = Math.round(state.width * state.dpr);
+    canvas.height = Math.round(state.height * state.dpr);
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   }
 
@@ -92,7 +94,7 @@
   function renderRoseWindow() {
     const cx = state.width * 0.5;
     const cy = state.height * 0.5;
-    const maxR = Math.hypot(state.width, state.height) * 0.52;
+    const maxR = Math.min(state.width, state.height) * 0.46;
     const t = state.time;
 
     ctx.clearRect(0, 0, state.width, state.height);
@@ -207,6 +209,9 @@
     mainMenu.classList.remove("is-hidden");
   });
 
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(resizeCanvas).observe(canvas);
+  }
   window.addEventListener("resize", resizeCanvas);
 
   // Boot

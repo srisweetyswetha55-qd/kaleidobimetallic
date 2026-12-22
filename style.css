@@ -15,6 +15,12 @@
   --metal-mid: #d4a359;
   --metal-dark: #8c6229;
   --metal-shadow: rgba(5, 16, 13, 0.85);
+
+  /* Consistent Responsive Spacing */
+  --space-sm: clamp(0.5rem, 1.5vw, 0.85rem);
+  --space-md: clamp(0.85rem, 2.5vw, 1.5rem);
+  --space-lg: clamp(1.25rem, 4vw, 2.25rem);
+  --radius-stage: clamp(12px, 2vw, 20px);
 }
 
 *,
@@ -40,10 +46,29 @@ body {
   position: relative;
   width: 100vw;
   height: 100dvh;
+  padding:
+    max(var(--space-sm), env(safe-area-inset-top))
+    max(var(--space-sm), env(safe-area-inset-right))
+    max(var(--space-sm), env(safe-area-inset-bottom))
+    max(var(--space-sm), env(safe-area-inset-left));
   display: flex;
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle at center, var(--bg-surface) 0%, var(--bg-deep) 100%);
+}
+
+.canvas-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 1200px;
+  border-radius: var(--radius-stage);
+  border: 1.5px solid rgba(212, 163, 89, 0.45);
+  box-shadow:
+    0 20px 50px var(--metal-shadow),
+    inset 0 0 0 1px rgba(246, 223, 164, 0.12);
+  overflow: hidden;
+  background: var(--bg-deep);
 }
 
 #gameCanvas {
@@ -201,8 +226,8 @@ body {
 /* In-game HUD */
 .hud {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  top: var(--space-md);
+  left: var(--space-md);
   z-index: 15;
   transition: opacity 0.25s ease;
 }
