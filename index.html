@@ -27,6 +27,7 @@
         </div>
         <span id="dangerStatus" class="hud-btn">Danger: 0%</span>
         <span id="objectiveStatus" class="hud-btn hud-objective">Objective: Align &amp; Latch (0/2)</span>
+        <button id="btnMute" class="hud-btn" type="button">Sound: On</button>
       </div>
 
       <!-- Tutorial Banner -->
@@ -57,6 +58,12 @@
         <p id="infoBody" class="info-body">
           Guide the bimetallic shards through the rose window. Align emerald, amber, and coral facets to resonate.
         </p>
+        <div id="settingsControls" class="settings-controls is-hidden">
+          <label class="settings-row" for="volumeSlider">
+            <span>Master Volume</span>
+            <input id="volumeSlider" type="range" min="0" max="100" value="65" />
+          </label>
+        </div>
         <button id="btnCloseInfo" class="btn btn-primary" type="button">Back</button>
       </div>
     </section>

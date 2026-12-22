@@ -17,7 +17,63 @@
   const timerStatus = document.getElementById("timerStatus");
   const moveStatus = document.getElementById("moveStatus");
   const objectiveStatus = document.getElementById("objectiveStatus");
+  const btnMute = document.getElementById("btnMute");
+  const settingsControls = document.getElementById("settingsControls");
+  const volumeSlider = document.getElementById("volumeSlider");
   const tutorialBanner = document.getElementById("tutorialBanner");
+
+  // Web Audio Synthesizer
+  const SoundFX = {
+    ctx: null,
+    muted: false,
+    volume: 0.65,
+    ensure() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+    },
+    tone(freq, duration, type = "sine", gainVal = 0.2, delay = 0) {
+      if (this.muted || this.volume <= 0) return;
+      this.ensure();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+
+      const peak = gainVal * this.volume;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    },
+    playGrab() { this.tone(320, 0.07, "triangle", 0.16); },
+    playAlign() { this.tone(587.33, 0.18, "sine", 0.2); },
+    playHeatWarn() { this.tone(220, 0.16, "sawtooth", 0.1); },
+    playLatch() {
+      this.tone(523.25, 0.22, "sine", 0.2, 0);
+      this.tone(783.99, 0.28, "triangle", 0.18, 0.06);
+    },
+    playComplete() {
+      this.tone(523.25, 0.2, "sine", 0.2, 0);
+      this.tone(659.25, 0.2, "sine", 0.2, 0.1);
+      this.tone(783.99, 0.35, "triangle", 0.22, 0.2);
+    },
+    playFail() {
+      this.tone(246.94, 0.25, "sawtooth", 0.16, 0);
+      this.tone(174.61, 0.4, "sawtooth", 0.16, 0.15);
+    },
+  };
 
   const PALETTE = {
     leadDark: "#061310",
@@ -95,6 +151,8 @@
     stageIndex: 0,
     isPlaying: false,
     isFailed: false,
+    isComplete: false,
+    warnCooldown: 0,
     danger: 0,
     timeLeft: 120,
     moves: 0,
@@ -127,6 +185,7 @@
     const count = stage.jointCount;
     state.danger = 0;
     state.isFailed = false;
+    state.isComplete = false;
     state.moves = 0;
     state.stageFade = 1;
     state.timeLeft = stage.isTutorial ? 120 : state.stageIndex === 1 ? 75 : 65;
@@ -173,9 +232,11 @@
     const stage = STAGES[state.stageIndex];
     let alignedCount = 0;
     for (const j of state.joints) {
+      const wasAligned = j.aligned;
       const angleOk = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= stage.alignTol;
       const radiusOk = Math.abs(j.jointRadiusRatio - j.targetRadiusRatio) <= stage.radiusTol;
       j.aligned = angleOk && radiusOk;
+      if (j.aligned && !wasAligned) SoundFX.playAlign();
       if (j.aligned) alignedCount++;
     }
     if (alignStatus) {
@@ -235,6 +296,7 @@
       state.isFailed = true;
       state.isPlaying = false;
       state.draggingJoint = -1;
+      SoundFX.playFail();
       hud.classList.add("is-hidden");
       tutorialBanner.classList.add("is-hidden");
       openInfo(
@@ -264,6 +326,7 @@
       state.isFailed = true;
       state.isPlaying = false;
       state.draggingJoint = -1;
+      SoundFX.playFail();
       hud.classList.add("is-hidden");
       tutorialBanner.classList.add("is-hidden");
       openInfo(
@@ -312,18 +375,30 @@
         : PALETTE.greenJade;
     }
 
+    // Heat warning sound cooldown
+    if (state.warnCooldown > 0) state.warnCooldown -= dt;
+    if (th.temp >= th.warning && !th.latchTriggered && state.warnCooldown <= 0) {
+      SoundFX.playHeatWarn();
+      state.warnCooldown = 2.2;
+    }
+
     // Update circuit latch targets (require BOTH alignment and heat threshold)
     let latchedCount = 0;
     for (const j of state.joints) {
       const shouldActivate = j.aligned && th.latchTriggered;
       if (shouldActivate && !j.latchActive) {
         j.latchPulse = 1;
+        SoundFX.playLatch();
       }
       j.latchActive = shouldActivate;
       if (j.latchActive) latchedCount++;
       if (j.latchPulse > 0) {
         j.latchPulse = Math.max(0, j.latchPulse - dt * 1.6);
       }
+    }
+    if (latchedCount === state.joints.length && state.joints.length > 0 && !state.isComplete) {
+      state.isComplete = true;
+      SoundFX.playComplete();
     }
     if (objectiveStatus) {
       objectiveStatus.textContent =
@@ -895,9 +970,12 @@
   }
 
   // Menu & Stage interactions
-  function openInfo(title, body) {
+  function openInfo(title, body, showSettings = false) {
     infoTitle.textContent = title;
     infoBody.textContent = body;
+    if (settingsControls) {
+      settingsControls.classList.toggle("is-hidden", !showSettings);
+    }
     mainMenu.classList.add("is-hidden");
     infoPanel.classList.remove("is-hidden");
     infoPanel.setAttribute("aria-hidden", "false");
@@ -926,9 +1004,23 @@
   document.getElementById("btnSettings").addEventListener("click", () => {
     openInfo(
       "Settings",
-      "Audio and visual resonance controls will appear here. Enjoy the stained-glass rose window in full-screen."
+      "Adjust master audio volume below. You can also mute/unmute anytime from the HUD.",
+      true
     );
   });
+
+  if (btnMute) {
+    btnMute.addEventListener("click", () => {
+      SoundFX.muted = !SoundFX.muted;
+      btnMute.textContent = SoundFX.muted ? "Sound: Muted" : "Sound: On";
+    });
+  }
+
+  if (volumeSlider) {
+    volumeSlider.addEventListener("input", (e) => {
+      SoundFX.volume = Number(e.target.value) / 100;
+    });
+  }
 
   document.getElementById("btnCloseInfo").addEventListener("click", closeInfo);
 
@@ -966,6 +1058,7 @@
       if (Math.hypot(pos.x - jx, pos.y - jy) <= 24) {
         state.draggingJoint = i;
         state.moves++;
+        SoundFX.playGrab();
         if (moveStatus) moveStatus.textContent = `Moves: ${state.moves}`;
         canvas.setPointerCapture(e.pointerId);
         break;

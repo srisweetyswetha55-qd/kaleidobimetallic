@@ -301,6 +301,29 @@ body {
   border-color: rgba(47, 168, 132, 0.65);
 }
 
+.settings-controls {
+  margin-bottom: 1.5rem;
+}
+
+.settings-controls.is-hidden {
+  display: none;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.92rem;
+  color: var(--metal-light);
+}
+
+.settings-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--amber-gold);
+  cursor: pointer;
+}
+
 /* Tutorial Banner */
 .tutorial-banner {
   position: absolute;
