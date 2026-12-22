@@ -21,6 +21,11 @@
   const settingsControls = document.getElementById("settingsControls");
   const volumeSlider = document.getElementById("volumeSlider");
   const tutorialBanner = document.getElementById("tutorialBanner");
+  const resultPanel = document.getElementById("resultPanel");
+  const resultCard = document.getElementById("resultCard");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultBody = document.getElementById("resultBody");
+  const resultScore = document.getElementById("resultScore");
 
   // Web Audio Synthesizer
   const SoundFX = {
@@ -336,11 +341,10 @@
       state.isPlaying = false;
       state.draggingJoint = -1;
       SoundFX.playFail();
-      hud.classList.add("is-hidden");
-      tutorialBanner.classList.add("is-hidden");
-      openInfo(
+      showResult(
+        false,
         "Time Expired",
-        "The countdown reached zero before all circuit latches were activated. Click Back to retry."
+        "The countdown reached zero before all circuit latches were activated."
       );
     }
   }
@@ -366,11 +370,10 @@
       state.isPlaying = false;
       state.draggingJoint = -1;
       SoundFX.playFail();
-      hud.classList.add("is-hidden");
-      tutorialBanner.classList.add("is-hidden");
-      openInfo(
+      showResult(
+        false,
         "Symmetry Fractured",
-        "Misaligned symmetry axes were ignored too long, shattering the crystal payload. Click Back to return to the menu or retry."
+        "Misaligned symmetry axes were ignored too long, shattering the crystal payload."
       );
     }
   }
@@ -437,7 +440,14 @@
     }
     if (latchedCount === state.joints.length && state.joints.length > 0 && !state.isComplete) {
       state.isComplete = true;
+      state.isPlaying = false;
+      state.draggingJoint = -1;
       SoundFX.playComplete();
+      showResult(
+        true,
+        "Circuit Resonant!",
+        "All symmetry shards aligned and circuit latches activated."
+      );
     }
     if (objectiveStatus) {
       objectiveStatus.textContent =
@@ -1025,6 +1035,37 @@
     infoPanel.setAttribute("aria-hidden", "true");
     mainMenu.classList.remove("is-hidden");
   }
+
+  function showResult(isVictory, title, body) {
+    hud.classList.add("is-hidden");
+    tutorialBanner.classList.add("is-hidden");
+    const timeBonus = Math.round(state.timeLeft * 12);
+    const movePenalty = state.moves * 15;
+    const score = isVictory ? Math.max(100, 500 + timeBonus - movePenalty) : 0;
+
+    resultTitle.textContent = title;
+    resultBody.textContent = body;
+    resultScore.textContent = `Final Score: ${score}`;
+    resultCard.classList.toggle("result-victory", isVictory);
+    resultCard.classList.toggle("result-failure", !isVictory);
+    resultPanel.classList.remove("is-hidden");
+    resultPanel.setAttribute("aria-hidden", "false");
+  }
+
+  document.getElementById("btnRestart").addEventListener("click", () => {
+    resultPanel.classList.add("is-hidden");
+    resultPanel.setAttribute("aria-hidden", "true");
+    state.isPlaying = true;
+    initNetwork();
+    hud.classList.remove("is-hidden");
+  });
+
+  document.getElementById("btnResultMenu").addEventListener("click", () => {
+    resultPanel.classList.add("is-hidden");
+    resultPanel.setAttribute("aria-hidden", "true");
+    state.isPlaying = false;
+    mainMenu.classList.remove("is-hidden");
+  });
 
   document.getElementById("btnPlay").addEventListener("click", () => {
     state.isPlaying = true;

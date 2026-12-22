@@ -324,6 +324,33 @@ body {
   cursor: pointer;
 }
 
+/* Victory / Failure Result Screen */
+.result-score {
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--metal-light);
+  background: rgba(6, 19, 16, 0.72);
+  border: 1px solid rgba(233, 196, 106, 0.45);
+  border-radius: 10px;
+}
+
+.result-victory {
+  border-color: var(--emerald-bright);
+  box-shadow:
+    0 20px 50px rgba(5, 16, 13, 0.85),
+    0 0 32px rgba(47, 168, 132, 0.25);
+}
+
+.result-failure {
+  border-color: var(--coral-warm);
+  box-shadow:
+    0 20px 50px rgba(5, 16, 13, 0.85),
+    0 0 32px rgba(231, 111, 81, 0.25);
+}
+
 /* Tutorial Banner */
 .tutorial-banner {
   position: absolute;
