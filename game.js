@@ -12,6 +12,7 @@
   const btnStage = document.getElementById("btnStage");
   const alignStatus = document.getElementById("alignStatus");
   const heatStatus = document.getElementById("heatStatus");
+  const tutorialBanner = document.getElementById("tutorialBanner");
 
   const PALETTE = {
     leadDark: "#061310",
@@ -35,17 +36,24 @@
 
   const STAGES = [
     {
-      name: "Stage 1: Emerald Lancet",
+      name: "Level 1: Tutorial",
+      isTutorial: true,
+      jointCount: 2,
+      alignTol: 0.14,
+      radiusTol: 0.09,
       rings: [
-        { inner: 0.66, outer: 0.94, count: 24, speed: 0.035, shape: "lancet", colors: [PALETTE.greenEmerald, PALETTE.orangeAmber, PALETTE.greenJade, PALETTE.goldWarm] },
-        { inner: 0.38, outer: 0.64, count: 16, speed: -0.06, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.greenJade, PALETTE.orangeTangerine] },
-        { inner: 0.15, outer: 0.36, count: 12, speed: 0.09, shape: "wedge", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenDeep] },
+        { inner: 0.62, outer: 0.90, count: 12, speed: 0.015, shape: "lancet", colors: [PALETTE.greenEmerald, PALETTE.goldWarm] },
+        { inner: 0.26, outer: 0.58, count: 8, speed: -0.02, shape: "wedge", colors: [PALETTE.greenJade, PALETTE.orangeAmber] },
       ],
       oculusColor: PALETTE.goldWarm,
-      glowColors: ["rgba(233, 196, 106, 0.25)", "rgba(47, 168, 132, 0.16)", "rgba(231, 111, 81, 0.1)"],
+      glowColors: ["rgba(233, 196, 106, 0.22)", "rgba(47, 168, 132, 0.14)", "rgba(231, 111, 81, 0.08)"],
     },
     {
       name: "Stage 2: Sunlit Mandala",
+      isTutorial: false,
+      jointCount: 4,
+      alignTol: 0.09,
+      radiusTol: 0.06,
       rings: [
         { inner: 0.68, outer: 0.94, count: 32, speed: -0.03, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.orangeAmber, PALETTE.greenSage, PALETTE.orangeCopper] },
         { inner: 0.40, outer: 0.66, count: 20, speed: 0.05, shape: "lancet", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenEmerald] },
@@ -56,6 +64,10 @@
     },
     {
       name: "Stage 3: Copper Rosette",
+      isTutorial: false,
+      jointCount: 4,
+      alignTol: 0.09,
+      radiusTol: 0.06,
       rings: [
         { inner: 0.64, outer: 0.94, count: 18, speed: 0.04, shape: "wedge", colors: [PALETTE.orangeCopper, PALETTE.greenDeep, PALETTE.goldBurnished, PALETTE.orangeTangerine] },
         { inner: 0.36, outer: 0.62, count: 24, speed: -0.055, shape: "lancet", colors: [PALETTE.greenSage, PALETTE.orangeAmber, PALETTE.goldPale] },
@@ -98,10 +110,12 @@
   const RADIUS_TOLERANCE = 0.06;
 
   function initNetwork() {
-    state.joints = Array.from({ length: JOINT_COUNT }, (_, i) => {
-      const targetAngle = (i * Math.PI * 2) / JOINT_COUNT + Math.PI / 4;
-      const offset = (i % 2 === 0 ? 1 : -1) * (0.35 + i * 0.12);
-      const startRadius = 0.52 + (i % 2) * 0.16;
+    const stage = STAGES[state.stageIndex];
+    const count = stage.jointCount;
+    state.joints = Array.from({ length: count }, (_, i) => {
+      const targetAngle = (i * Math.PI * 2) / count + Math.PI / 4;
+      const offset = (i % 2 === 0 ? 1 : -1) * (0.35 + i * 0.1);
+      const startRadius = 0.52 + (i % 2) * 0.14;
       return {
         angle: targetAngle + offset,
         desiredAngle: targetAngle + offset,
@@ -118,6 +132,7 @@
       };
     });
     updateAlignmentStatus();
+    updateTutorialBanner();
   }
 
   function normalizeAngleDiff(a, b) {
@@ -128,15 +143,39 @@
   }
 
   function updateAlignmentStatus() {
+    const stage = STAGES[state.stageIndex];
     let alignedCount = 0;
     for (const j of state.joints) {
-      const angleOk = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= ALIGN_TOLERANCE;
-      const radiusOk = Math.abs(j.jointRadiusRatio - j.targetRadiusRatio) <= RADIUS_TOLERANCE;
+      const angleOk = Math.abs(normalizeAngleDiff(j.angle, j.targetAngle)) <= stage.alignTol;
+      const radiusOk = Math.abs(j.jointRadiusRatio - j.targetRadiusRatio) <= stage.radiusTol;
       j.aligned = angleOk && radiusOk;
       if (j.aligned) alignedCount++;
     }
     if (alignStatus) {
-      alignStatus.textContent = `Aligned: ${alignedCount} / ${JOINT_COUNT}`;
+      alignStatus.textContent = `Aligned: ${alignedCount} / ${state.joints.length}`;
+    }
+  }
+
+  function updateTutorialBanner() {
+    if (!tutorialBanner) return;
+    const stage = STAGES[state.stageIndex];
+    if (!state.isPlaying || !stage.isTutorial) {
+      tutorialBanner.classList.add("is-hidden");
+      return;
+    }
+    tutorialBanner.classList.remove("is-hidden");
+
+    const alignedCount = state.joints.filter((j) => j.aligned).length;
+    const anyLatched = state.joints.some((j) => j.latchActive);
+
+    if (anyLatched) {
+      tutorialBanner.textContent = "Tutorial Complete! You've aligned the shards and latched the circuit.";
+    } else if (alignedCount === state.joints.length) {
+      tutorialBanner.textContent = "Great! Now flex a joint (drag or scroll) to build heat (75°) and trigger the outer latches.";
+    } else if (alignedCount > 0) {
+      tutorialBanner.textContent = "Nice! Align the remaining shard to level the tilting beam and steady the crystal.";
+    } else {
+      tutorialBanner.textContent = "Drag a golden joint into its glowing target ring to align the shard.";
     }
   }
 
@@ -154,6 +193,7 @@
     updateAlignmentStatus();
     updateBeam(dt);
     updateThermal(dt);
+    updateTutorialBanner();
   }
 
   function updateThermal(dt) {
@@ -738,6 +778,7 @@
     state.isPlaying = false;
     state.draggingJoint = -1;
     hud.classList.add("is-hidden");
+    tutorialBanner.classList.add("is-hidden");
     mainMenu.classList.remove("is-hidden");
   });
 

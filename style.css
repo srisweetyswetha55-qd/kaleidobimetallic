@@ -257,3 +257,30 @@ body {
 .hud-btn:hover {
   border-color: var(--metal-light);
 }
+
+/* Tutorial Banner */
+.tutorial-banner {
+  position: absolute;
+  bottom: var(--space-md);
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - var(--space-lg) * 2);
+  max-width: 560px;
+  padding: 0.75rem 1.15rem;
+  text-align: center;
+  font-size: clamp(0.85rem, 2vw, 0.98rem);
+  line-height: 1.4;
+  color: var(--text-cream);
+  background: rgba(11, 36, 30, 0.88);
+  border: 1px solid rgba(233, 196, 106, 0.55);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 15;
+  transition: opacity 0.25s ease;
+}
+
+.tutorial-banner.is-hidden {
+  opacity: 0;
+}
