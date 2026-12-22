@@ -229,7 +229,7 @@
     updateTutorialBanner();
   }
 
-  function normalizeAngleDiff(a, b) {
+  function spawnSparks(x, y, color, count = 12) {
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const spd = 45 + Math.random() * 90;
@@ -255,6 +255,8 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
   }
+
+  function normalizeAngleDiff(a, b) {
     let d = (a - b) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
