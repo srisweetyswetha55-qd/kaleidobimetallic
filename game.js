@@ -11,6 +11,7 @@
   const hud = document.getElementById("hud");
   const btnStage = document.getElementById("btnStage");
   const alignStatus = document.getElementById("alignStatus");
+  const heatStatus = document.getElementById("heatStatus");
 
   const PALETTE = {
     leadDark: "#061310",
@@ -81,6 +82,15 @@
       crystalOffset: 0,
       instability: 0,
     },
+    thermal: {
+      temp: 28,
+      ambient: 25,
+      warning: 60,
+      threshold: 75,
+      max: 100,
+      latchTriggered: false,
+      triggerFlash: 0,
+    },
   };
 
   const JOINT_COUNT = 4;
@@ -141,6 +151,36 @@
     }
     updateAlignmentStatus();
     updateBeam(dt);
+    updateThermal(dt);
+  }
+
+  function updateThermal(dt) {
+    const th = state.thermal;
+    // Heat rises with instability & active bending, cools toward ambient when balanced
+    let bendLoad = 0;
+    for (const j of state.joints) {
+      bendLoad += Math.abs(j.bend);
+    }
+    const heatGen = state.beam.instability * 22 + bendLoad * 4.5;
+    const cooling = (th.temp - th.ambient) * 0.28;
+    th.temp = Math.max(th.ambient, Math.min(th.max, th.temp + (heatGen - cooling) * dt));
+
+    // Accurate trigger detection with hysteresis
+    if (!th.latchTriggered && th.temp >= th.threshold) {
+      th.latchTriggered = true;
+      th.triggerFlash = 1;
+    } else if (th.latchTriggered && th.temp < th.threshold - 10) {
+      th.latchTriggered = false;
+    }
+
+    if (th.triggerFlash > 0) {
+      th.triggerFlash = Math.max(0, th.triggerFlash - dt * 1.8);
+    }
+
+    if (heatStatus) {
+      const tag = th.latchTriggered ? " [LATCHED]" : th.temp >= th.warning ? " [WARN]" : "";
+      heatStatus.textContent = `Heat: ${Math.round(th.temp)}° / ${th.threshold}°${tag}`;
+    }
   }
 
   function updateBeam(dt) {
@@ -328,9 +368,45 @@
     ctx.restore();
 
     if (state.isPlaying) {
+      renderActivationZones(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
     }
+  }
+
+  function renderActivationZones(cx, cy, maxR) {
+    const th = state.thermal;
+    const ratio = th.temp / th.max;
+    const isWarn = th.temp >= th.warning;
+    const color = th.latchTriggered
+      ? PALETTE.orangeTangerine
+      : isWarn
+      ? PALETTE.orangeAmber
+      : PALETTE.greenJade;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Thermal activation arc around the circuit perimeter
+    const zoneR = maxR * 0.86;
+    ctx.beginPath();
+    ctx.arc(0, 0, zoneR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ratio);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = th.latchTriggered ? 0.85 : isWarn ? 0.65 : 0.35;
+    ctx.lineWidth = th.latchTriggered ? 6 : 4;
+    ctx.stroke();
+
+    // Latch trigger flash pulse
+    if (th.triggerFlash > 0) {
+      ctx.beginPath();
+      ctx.arc(0, 0, zoneR, 0, Math.PI * 2);
+      ctx.strokeStyle = PALETTE.orangeTangerine;
+      ctx.globalAlpha = th.triggerFlash * 0.7;
+      ctx.lineWidth = 10 * th.triggerFlash;
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   function renderTiltingBeam(cx, cy, maxR) {
