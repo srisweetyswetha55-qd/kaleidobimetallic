@@ -351,6 +351,22 @@ body {
     0 0 32px rgba(231, 111, 81, 0.25);
 }
 
+.hud-btn:focus-visible {
+  outline: 2px solid var(--metal-light);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-overlay,
+  .menu-card,
+  .hud,
+  .tutorial-banner,
+  .btn,
+  .hud-meter-fill {
+    transition: none;
+  }
+}
+
 /* Tutorial Banner */
 .tutorial-banner {
   position: absolute;
