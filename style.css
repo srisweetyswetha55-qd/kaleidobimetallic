@@ -228,6 +228,9 @@ body {
   position: absolute;
   top: var(--space-md);
   left: var(--space-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
   z-index: 15;
   transition: opacity 0.25s ease;
 }

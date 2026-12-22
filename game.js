@@ -9,20 +9,60 @@
   const infoTitle = document.getElementById("infoTitle");
   const infoBody = document.getElementById("infoBody");
   const hud = document.getElementById("hud");
+  const btnStage = document.getElementById("btnStage");
 
   const PALETTE = {
-    bgDeep: "#071915",
-    bgSurface: "#0e2c24",
-    emeraldMid: "#1e5948",
-    emeraldBright: "#2fa884",
-    amberWarm: "#f4a261",
-    amberGold: "#e9c46a",
-    coralWarm: "#e76f51",
-    coralSoft: "#f28b70",
+    leadDark: "#061310",
     metalLight: "#f6dfa4",
     metalMid: "#d4a359",
-    leadDark: "#061310",
+    metalDark: "#8c6229",
+    // Varied Greens
+    greenDeep: "#134234",
+    greenEmerald: "#1e5948",
+    greenJade: "#2fa884",
+    greenSage: "#52b788",
+    // Varied Golds
+    goldPale: "#f3d98b",
+    goldWarm: "#e9c46a",
+    goldBurnished: "#d4a359",
+    // Varied Oranges
+    orangeAmber: "#f4a261",
+    orangeTangerine: "#e76f51",
+    orangeCopper: "#c85a32",
   };
+
+  const STAGES = [
+    {
+      name: "Stage 1: Emerald Lancet",
+      rings: [
+        { inner: 0.66, outer: 0.94, count: 24, speed: 0.035, shape: "lancet", colors: [PALETTE.greenEmerald, PALETTE.orangeAmber, PALETTE.greenJade, PALETTE.goldWarm] },
+        { inner: 0.38, outer: 0.64, count: 16, speed: -0.06, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.greenJade, PALETTE.orangeTangerine] },
+        { inner: 0.15, outer: 0.36, count: 12, speed: 0.09, shape: "wedge", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenDeep] },
+      ],
+      oculusColor: PALETTE.goldWarm,
+      glowColors: ["rgba(233, 196, 106, 0.25)", "rgba(47, 168, 132, 0.16)", "rgba(231, 111, 81, 0.1)"],
+    },
+    {
+      name: "Stage 2: Sunlit Mandala",
+      rings: [
+        { inner: 0.68, outer: 0.94, count: 32, speed: -0.03, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.orangeAmber, PALETTE.greenSage, PALETTE.orangeCopper] },
+        { inner: 0.40, outer: 0.66, count: 20, speed: 0.05, shape: "lancet", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenEmerald] },
+        { inner: 0.16, outer: 0.38, count: 10, speed: -0.08, shape: "diamond", colors: [PALETTE.greenJade, PALETTE.goldWarm, PALETTE.orangeAmber] },
+      ],
+      oculusColor: PALETTE.orangeAmber,
+      glowColors: ["rgba(244, 162, 97, 0.28)", "rgba(233, 196, 106, 0.18)", "rgba(30, 89, 72, 0.12)"],
+    },
+    {
+      name: "Stage 3: Copper Rosette",
+      rings: [
+        { inner: 0.64, outer: 0.94, count: 18, speed: 0.04, shape: "wedge", colors: [PALETTE.orangeCopper, PALETTE.greenDeep, PALETTE.goldBurnished, PALETTE.orangeTangerine] },
+        { inner: 0.36, outer: 0.62, count: 24, speed: -0.055, shape: "lancet", colors: [PALETTE.greenSage, PALETTE.orangeAmber, PALETTE.goldPale] },
+        { inner: 0.14, outer: 0.34, count: 16, speed: 0.1, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.orangeTangerine, PALETTE.greenJade] },
+      ],
+      oculusColor: PALETTE.orangeTangerine,
+      glowColors: ["rgba(231, 111, 81, 0.26)", "rgba(212, 163, 89, 0.16)", "rgba(19, 66, 52, 0.15)"],
+    },
+  ];
 
   const state = {
     width: 0,
@@ -30,6 +70,7 @@
     dpr: 1,
     time: 0,
     lastTime: 0,
+    stageIndex: 0,
   };
 
   function resizeCanvas() {
@@ -45,47 +86,104 @@
     ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
   }
 
-  function drawRoseRing(cx, cy, innerR, outerR, segments, rotation, colors, alpha) {
-    const step = (Math.PI * 2) / segments;
+  function drawGlassPiece(innerR, outerR, a0, a1, shape) {
+    const midA = (a0 + a1) * 0.5;
+    const midR = (innerR + outerR) * 0.5;
+
+    ctx.beginPath();
+    if (shape === "diamond") {
+      ctx.moveTo(Math.cos(midA) * outerR, Math.sin(midA) * outerR);
+      ctx.lineTo(Math.cos(a1) * midR, Math.sin(a1) * midR);
+      ctx.lineTo(Math.cos(midA) * innerR, Math.sin(midA) * innerR);
+      ctx.lineTo(Math.cos(a0) * midR, Math.sin(a0) * midR);
+      ctx.closePath();
+    } else if (shape === "lancet") {
+      ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.quadraticCurveTo(
+        Math.cos(a0) * midR,
+        Math.sin(a0) * midR,
+        Math.cos(midA) * outerR,
+        Math.sin(midA) * outerR
+      );
+      ctx.quadraticCurveTo(
+        Math.cos(a1) * midR,
+        Math.sin(a1) * midR,
+        Math.cos(a1) * innerR,
+        Math.sin(a1) * innerR
+      );
+      ctx.arc(0, 0, innerR, a1, a0, true);
+      ctx.closePath();
+    } else {
+      ctx.arc(0, 0, outerR, a0, a1);
+      ctx.arc(0, 0, innerR, a1, a0, true);
+      ctx.closePath();
+    }
+  }
+
+  function drawRoseRing(cx, cy, innerR, outerR, ring, rotation) {
+    const step = (Math.PI * 2) / ring.count;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rotation);
 
-    for (let i = 0; i < segments; i++) {
+    for (let i = 0; i < ring.count; i++) {
       const a0 = i * step;
       const a1 = a0 + step;
-      const midA = (a0 + a1) * 0.5;
+      const color = ring.colors[i % ring.colors.length];
 
-      // Stained-glass petal/wedge
-      ctx.beginPath();
-      ctx.arc(0, 0, outerR, a0, a1);
-      ctx.arc(0, 0, innerR, a1, a0, true);
-      ctx.closePath();
+      drawGlassPiece(innerR, outerR, a0, a1, ring.shape);
 
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = colors[i % colors.length];
+      // Subtle glass fill
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = color;
       ctx.fill();
 
-      // Lead came & warm metallic highlight
-      ctx.globalAlpha = 0.85;
+      // Lead came border
+      ctx.globalAlpha = 0.9;
       ctx.strokeStyle = PALETTE.leadDark;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
-      // Inner lancet arch detail
-      const tipR = outerR * 0.94;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
-      ctx.quadraticCurveTo(
-        Math.cos(midA) * tipR,
-        Math.sin(midA) * tipR,
-        Math.cos(a1) * innerR,
-        Math.sin(a1) * innerR
-      );
-      ctx.globalAlpha = 0.35;
+      // Subtle inner metallic bevel
+      ctx.globalAlpha = 0.25;
       ctx.strokeStyle = PALETTE.metalLight;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 0.8;
       ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawDecorativeBorder(cx, cy, maxR, t) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer burnished gold frame
+    ctx.beginPath();
+    ctx.arc(0, 0, maxR * 0.97, 0, Math.PI * 2);
+    ctx.strokeStyle = PALETTE.metalMid;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = 0.85;
+    ctx.stroke();
+
+    // Inner hairline highlight
+    ctx.beginPath();
+    ctx.arc(0, 0, maxR * 0.945, 0, Math.PI * 2);
+    ctx.strokeStyle = PALETTE.metalLight;
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.45;
+    ctx.stroke();
+
+    // Decorative metallic rivets around the perimeter
+    const rivetCount = 36;
+    const rivetR = maxR * 0.97;
+    ctx.fillStyle = PALETTE.metalLight;
+    ctx.globalAlpha = 0.75;
+    for (let i = 0; i < rivetCount; i++) {
+      const a = (i * Math.PI * 2) / rivetCount + t * 0.01;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * rivetR, Math.sin(a) * rivetR, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();
@@ -96,60 +194,40 @@
     const cy = state.height * 0.5;
     const maxR = Math.min(state.width, state.height) * 0.46;
     const t = state.time;
+    const stage = STAGES[state.stageIndex];
 
     ctx.clearRect(0, 0, state.width, state.height);
 
-    // Warm radial backlight behind the stained glass
-    const glow = ctx.createRadialGradient(cx, cy, maxR * 0.05, cx, cy, maxR);
-    glow.addColorStop(0, "rgba(233, 196, 106, 0.22)");
-    glow.addColorStop(0.45, "rgba(47, 168, 132, 0.14)");
-    glow.addColorStop(0.8, "rgba(231, 111, 81, 0.1)");
-    glow.addColorStop(1, "rgba(7, 25, 21, 0.95)");
+    // Subtle radial backlight
+    const glow = ctx.createRadialGradient(cx, cy, maxR * 0.04, cx, cy, maxR * 1.15);
+    glow.addColorStop(0, stage.glowColors[0]);
+    glow.addColorStop(0.5, stage.glowColors[1]);
+    glow.addColorStop(0.85, stage.glowColors[2]);
+    glow.addColorStop(1, "rgba(6, 19, 16, 0.96)");
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, state.width, state.height);
 
-    // Outer ring
-    drawRoseRing(
-      cx,
-      cy,
-      maxR * 0.62,
-      maxR * 0.95,
-      24,
-      t * 0.04,
-      [PALETTE.emeraldMid, PALETTE.coralWarm, PALETTE.amberWarm, PALETTE.emeraldBright],
-      0.34
-    );
+    // Draw geometric glass rings
+    for (const ring of stage.rings) {
+      drawRoseRing(
+        cx,
+        cy,
+        maxR * ring.inner,
+        maxR * ring.outer,
+        ring,
+        t * ring.speed
+      );
+    }
 
-    // Middle ring (counter-rotating)
-    drawRoseRing(
-      cx,
-      cy,
-      maxR * 0.34,
-      maxR * 0.62,
-      16,
-      -t * 0.07,
-      [PALETTE.amberGold, PALETTE.emeraldBright, PALETTE.coralSoft],
-      0.42
-    );
+    // Decorative outer border
+    drawDecorativeBorder(cx, cy, maxR, t);
 
-    // Inner ring
-    drawRoseRing(
-      cx,
-      cy,
-      maxR * 0.12,
-      maxR * 0.34,
-      12,
-      t * 0.11,
-      [PALETTE.coralWarm, PALETTE.amberGold, PALETTE.emeraldMid],
-      0.5
-    );
-
-    // Center oculus
+    // Center oculus with subtle pulsing light
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, maxR * 0.12, 0, Math.PI * 2);
-    ctx.fillStyle = PALETTE.amberGold;
-    ctx.globalAlpha = 0.45 + Math.sin(t * 1.4) * 0.08;
+    ctx.arc(cx, cy, maxR * 0.13, 0, Math.PI * 2);
+    ctx.fillStyle = stage.oculusColor;
+    ctx.globalAlpha = 0.5 + Math.sin(t * 1.5) * 0.08;
     ctx.fill();
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = PALETTE.metalMid;
@@ -168,7 +246,7 @@
     requestAnimationFrame(loop);
   }
 
-  // Menu interactions
+  // Menu & Stage interactions
   function openInfo(title, body) {
     infoTitle.textContent = title;
     infoBody.textContent = body;
@@ -191,7 +269,7 @@
   document.getElementById("btnHowTo").addEventListener("click", () => {
     openInfo(
       "How to Play",
-      "Guide the bimetallic shards through the rose window. Align emerald, amber, and coral facets to resonate."
+      "Guide the bimetallic shards through the rose window. Cycle stages in the HUD to explore different geometric stained-glass patterns."
     );
   });
 
@@ -207,6 +285,11 @@
   document.getElementById("btnMenu").addEventListener("click", () => {
     hud.classList.add("is-hidden");
     mainMenu.classList.remove("is-hidden");
+  });
+
+  btnStage.addEventListener("click", () => {
+    state.stageIndex = (state.stageIndex + 1) % STAGES.length;
+    btnStage.textContent = STAGES[state.stageIndex].name;
   });
 
   if (typeof ResizeObserver !== "undefined") {
