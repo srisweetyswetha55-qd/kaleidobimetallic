@@ -1,0 +1,71 @@
+:root {
+  /* Warm Emerald, Amber & Coral Palette */
+  --bg-deep: #0b241e;
+  --bg-surface: #12352c;
+  --emerald-mid: #1e5948;
+  --emerald-bright: #2fa884;
+  --amber-warm: #f4a261;
+  --amber-gold: #e9c46a;
+  --coral-warm: #e76f51;
+  --coral-soft: #f28b70;
+  --text-cream: #fdf8f0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-cream);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.game-shell {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at center, var(--bg-surface) 0%, var(--bg-deep) 100%);
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.hud {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-badge {
+  display: inline-block;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-cream);
+  background: rgba(18, 53, 44, 0.72);
+  border: 1px solid rgba(233, 196, 106, 0.35);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
