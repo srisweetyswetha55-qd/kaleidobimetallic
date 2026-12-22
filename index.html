@@ -14,7 +14,7 @@
 
       <!-- In-game HUD -->
       <div id="hud" class="hud is-hidden" aria-live="polite">
-        <button id="btnMenu" class="hud-btn" type="button">Menu</button>
+        <button id="btnPause" class="hud-btn" type="button">Pause</button>
         <button id="btnStage" class="hud-btn" type="button">Level 1 / 3: Tutorial</button>
         <span id="timerStatus" class="hud-btn">Time: 120s</span>
         <span id="moveStatus" class="hud-btn">Moves: 0</span>
@@ -78,6 +78,19 @@
         <div class="menu-actions">
           <button id="btnRestart" class="btn btn-primary" type="button">Restart Level</button>
           <button id="btnResultMenu" class="btn btn-secondary" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Screen -->
+    <section id="pausePanel" class="menu-overlay is-hidden" aria-label="Game Paused" aria-hidden="true">
+      <div class="menu-card info-card">
+        <h2 class="info-title">Game Paused</h2>
+        <p class="info-body">Your shard alignment, temperature, and level progress are safely preserved.</p>
+        <div class="menu-actions">
+          <button id="btnResume" class="btn btn-primary" type="button">Resume</button>
+          <button id="btnPauseRestart" class="btn btn-secondary" type="button">Restart Level</button>
+          <button id="btnPauseMenu" class="btn btn-secondary" type="button">Main Menu</button>
         </div>
       </div>
     </section>

@@ -26,6 +26,7 @@
   const resultTitle = document.getElementById("resultTitle");
   const resultBody = document.getElementById("resultBody");
   const resultScore = document.getElementById("resultScore");
+  const pausePanel = document.getElementById("pausePanel");
 
   // Web Audio Synthesizer
   const SoundFX = {
@@ -155,6 +156,7 @@
     lastTime: 0,
     stageIndex: 0,
     isPlaying: false,
+    isPaused: false,
     isFailed: false,
     isComplete: false,
     warnCooldown: 0,
@@ -273,7 +275,7 @@
   }
 
   function updateNetwork(dt) {
-    if (!state.isPlaying) return;
+    if (!state.isPlaying || state.isPaused) return;
     const smooth = 1 - Math.exp(-18 * dt);
     for (const j of state.joints) {
       const diff = normalizeAngleDiff(j.desiredAngle, j.angle);
@@ -1104,12 +1106,42 @@
 
   document.getElementById("btnCloseInfo").addEventListener("click", closeInfo);
 
-  document.getElementById("btnMenu").addEventListener("click", () => {
+  function togglePause(forcePause) {
+    if (!state.isPlaying || state.isFailed || state.isComplete) return;
+    state.isPaused = typeof forcePause === "boolean" ? forcePause : !state.isPaused;
+    state.draggingJoint = -1;
+    pausePanel.classList.toggle("is-hidden", !state.isPaused);
+    pausePanel.setAttribute("aria-hidden", String(!state.isPaused));
+  }
+
+  document.getElementById("btnPause").addEventListener("click", () => {
+    togglePause(true);
+  });
+
+  document.getElementById("btnResume").addEventListener("click", () => {
+    togglePause(false);
+  });
+
+  document.getElementById("btnPauseRestart").addEventListener("click", () => {
+    togglePause(false);
+    initNetwork();
+  });
+
+  document.getElementById("btnPauseMenu").addEventListener("click", () => {
+    state.isPaused = false;
     state.isPlaying = false;
     state.draggingJoint = -1;
+    pausePanel.classList.add("is-hidden");
+    pausePanel.setAttribute("aria-hidden", "true");
     hud.classList.add("is-hidden");
     tutorialBanner.classList.add("is-hidden");
     mainMenu.classList.remove("is-hidden");
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.isPlaying) {
+      togglePause();
+    }
   });
 
   btnStage.addEventListener("click", () => {
