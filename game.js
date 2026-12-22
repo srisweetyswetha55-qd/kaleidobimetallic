@@ -75,6 +75,12 @@
     isPlaying: false,
     draggingJoint: -1,
     joints: [],
+    beam: {
+      angle: 0,
+      angularVel: 0,
+      crystalOffset: 0,
+      instability: 0,
+    },
   };
 
   const JOINT_COUNT = 4;
@@ -134,6 +140,29 @@
       j.desiredBend *= Math.exp(-3.5 * dt);
     }
     updateAlignmentStatus();
+    updateBeam(dt);
+  }
+
+  function updateBeam(dt) {
+    let torque = 0;
+    for (const j of state.joints) {
+      const angleErr = normalizeAngleDiff(j.angle, j.targetAngle);
+      const radErr = j.jointRadiusRatio - j.targetRadiusRatio;
+      torque += angleErr * 0.35 + radErr * 0.6;
+    }
+    const targetAngle = Math.max(-0.42, Math.min(0.42, torque * 0.35));
+    const accel = (targetAngle - state.beam.angle) * 28 - state.beam.angularVel * 6;
+    state.beam.angularVel += accel * dt;
+    state.beam.angle += state.beam.angularVel * dt;
+
+    // Crystal slides gently with tilt
+    const targetOffset = Math.max(-0.75, Math.min(0.75, Math.sin(state.beam.angle) * 1.8));
+    state.beam.crystalOffset += (targetOffset - state.beam.crystalOffset) * (1 - Math.exp(-8 * dt));
+
+    // Instability metric (0 = balanced, 1 = high instability)
+    const tiltRatio = Math.min(1, Math.abs(state.beam.angle) / 0.32);
+    const velRatio = Math.min(1, Math.abs(state.beam.angularVel) / 1.2);
+    state.beam.instability = Math.max(tiltRatio, velRatio * 0.8);
   }
 
   function resizeCanvas() {
@@ -300,7 +329,93 @@
 
     if (state.isPlaying) {
       renderBimetallicNetwork(cx, cy, maxR);
+      renderTiltingBeam(cx, cy, maxR);
     }
+  }
+
+  function renderTiltingBeam(cx, cy, maxR) {
+    const bx = cx;
+    const by = cy + maxR * 0.72;
+    const halfLen = Math.min(150, maxR * 0.42);
+    const instab = state.beam.instability;
+    const isBalanced = instab < 0.15;
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    // Balance arc guide beneath fulcrum
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.strokeStyle = isBalanced ? PALETTE.greenJade : PALETTE.orangeTangerine;
+    ctx.globalAlpha = 0.45 + instab * 0.4;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Tilting beam
+    ctx.save();
+    ctx.rotate(state.beam.angle);
+
+    // Beam body (bimetallic bar)
+    ctx.beginPath();
+    ctx.moveTo(-halfLen, 0);
+    ctx.lineTo(halfLen, 0);
+    ctx.strokeStyle = instab > 0.55 ? PALETTE.orangeTangerine : PALETTE.metalMid;
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.95;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-halfLen + 4, -1.5);
+    ctx.lineTo(halfLen - 4, -1.5);
+    ctx.strokeStyle = PALETTE.metalLight;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Fragile crystal payload
+    const cxPos = state.beam.crystalOffset * (halfLen * 0.55);
+    const jitter = instab > 0.4 ? Math.sin(state.time * 38) * instab * 2.5 : 0;
+    ctx.save();
+    ctx.translate(cxPos + jitter, -18);
+
+    // Instability aura
+    if (instab > 0.25) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 18 + Math.sin(state.time * 12) * 3, 0, Math.PI * 2);
+      ctx.strokeStyle = PALETTE.orangeTangerine;
+      ctx.globalAlpha = instab * 0.65;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Crystal facet diamond
+    ctx.beginPath();
+    ctx.moveTo(0, -14);
+    ctx.lineTo(11, 0);
+    ctx.lineTo(0, 12);
+    ctx.lineTo(-11, 0);
+    ctx.closePath();
+    ctx.fillStyle = isBalanced ? PALETTE.greenJade : instab > 0.55 ? PALETTE.orangeTangerine : PALETTE.goldPale;
+    ctx.globalAlpha = 0.9;
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.metalLight;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.restore();
+    ctx.restore();
+
+    // Fulcrum pivot hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.leadDark;
+    ctx.globalAlpha = 1;
+    ctx.fill();
+    ctx.strokeStyle = isBalanced ? PALETTE.greenJade : PALETTE.metalLight;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   function renderBimetallicNetwork(cx, cy, maxR) {
