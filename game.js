@@ -12,7 +12,11 @@
   const btnStage = document.getElementById("btnStage");
   const alignStatus = document.getElementById("alignStatus");
   const heatStatus = document.getElementById("heatStatus");
+  const heatMeterFill = document.getElementById("heatMeterFill");
   const dangerStatus = document.getElementById("dangerStatus");
+  const timerStatus = document.getElementById("timerStatus");
+  const moveStatus = document.getElementById("moveStatus");
+  const objectiveStatus = document.getElementById("objectiveStatus");
   const tutorialBanner = document.getElementById("tutorialBanner");
 
   const PALETTE = {
@@ -92,6 +96,8 @@
     isPlaying: false,
     isFailed: false,
     danger: 0,
+    timeLeft: 120,
+    moves: 0,
     draggingJoint: -1,
     joints: [],
     beam: {
@@ -120,8 +126,14 @@
     const count = stage.jointCount;
     state.danger = 0;
     state.isFailed = false;
+    state.moves = 0;
+    state.timeLeft = stage.isTutorial ? 120 : state.stageIndex === 1 ? 75 : 65;
     state.thermal.temp = state.thermal.ambient;
     state.thermal.latchTriggered = false;
+    if (btnStage) {
+      btnStage.textContent = `Level ${state.stageIndex + 1} / ${STAGES.length}: ${stage.name.replace(/^Stage \d+:\s*|^Level \d+:\s*/i, "")}`;
+    }
+    if (moveStatus) moveStatus.textContent = "Moves: 0";
     const splitAngles = [Math.PI - 0.45, Math.PI + 0.45, -0.45, 0.45];
     state.joints = Array.from({ length: count }, (_, i) => {
       const targetAngle = stage.splitLanes
@@ -207,7 +219,27 @@
     updateBeam(dt);
     updateThermal(dt);
     updateDanger(dt);
+    updateTimer(dt);
     updateTutorialBanner();
+  }
+
+  function updateTimer(dt) {
+    if (!state.isPlaying || state.isFailed) return;
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    if (timerStatus) {
+      timerStatus.textContent = `Time: ${Math.ceil(state.timeLeft)}s`;
+    }
+    if (state.timeLeft <= 0 && !state.isFailed) {
+      state.isFailed = true;
+      state.isPlaying = false;
+      state.draggingJoint = -1;
+      hud.classList.add("is-hidden");
+      tutorialBanner.classList.add("is-hidden");
+      openInfo(
+        "Time Expired",
+        "The countdown reached zero before all circuit latches were activated. Click Back to retry."
+      );
+    }
   }
 
   function updateDanger(dt) {
@@ -268,17 +300,34 @@
       const tag = th.latchTriggered ? " [LATCHED]" : th.temp >= th.warning ? " [WARN]" : "";
       heatStatus.textContent = `Heat: ${Math.round(th.temp)}° / ${th.threshold}°${tag}`;
     }
+    if (heatMeterFill) {
+      const pct = Math.max(0, Math.min(100, (th.temp / th.max) * 100));
+      heatMeterFill.style.width = `${pct}%`;
+      heatMeterFill.style.backgroundColor = th.latchTriggered
+        ? PALETTE.orangeTangerine
+        : th.temp >= th.warning
+        ? PALETTE.orangeAmber
+        : PALETTE.greenJade;
+    }
 
     // Update circuit latch targets (require BOTH alignment and heat threshold)
+    let latchedCount = 0;
     for (const j of state.joints) {
       const shouldActivate = j.aligned && th.latchTriggered;
       if (shouldActivate && !j.latchActive) {
         j.latchPulse = 1;
       }
       j.latchActive = shouldActivate;
+      if (j.latchActive) latchedCount++;
       if (j.latchPulse > 0) {
         j.latchPulse = Math.max(0, j.latchPulse - dt * 1.6);
       }
+    }
+    if (objectiveStatus) {
+      objectiveStatus.textContent =
+        latchedCount === state.joints.length
+          ? `Objective: Complete! (${latchedCount}/${state.joints.length})`
+          : `Objective: Align & Latch (${latchedCount}/${state.joints.length})`;
     }
   }
 
@@ -888,6 +937,8 @@
       const jy = cy + Math.sin(j.angle) * maxR * j.jointRadiusRatio;
       if (Math.hypot(pos.x - jx, pos.y - jy) <= 24) {
         state.draggingJoint = i;
+        state.moves++;
+        if (moveStatus) moveStatus.textContent = `Moves: ${state.moves}`;
         canvas.setPointerCapture(e.pointerId);
         break;
       }

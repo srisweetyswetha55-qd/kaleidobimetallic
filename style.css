@@ -258,6 +258,43 @@ body {
   border-color: var(--metal-light);
 }
 
+.hud-meter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--metal-light);
+  background: rgba(14, 44, 36, 0.85);
+  border: 1px solid var(--metal-mid);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.hud-meter-track {
+  width: 56px;
+  height: 7px;
+  background: rgba(6, 19, 16, 0.85);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(212, 163, 89, 0.4);
+}
+
+.hud-meter-fill {
+  width: 28%;
+  height: 100%;
+  background: var(--emerald-bright);
+  transition: width 0.12s linear, background-color 0.2s ease;
+}
+
+.hud-objective {
+  color: var(--text-cream);
+  border-color: rgba(47, 168, 132, 0.65);
+}
+
 /* Tutorial Banner */
 .tutorial-banner {
   position: absolute;
