@@ -49,15 +49,18 @@
       glowColors: ["rgba(233, 196, 106, 0.22)", "rgba(47, 168, 132, 0.14)", "rgba(231, 111, 81, 0.08)"],
     },
     {
-      name: "Stage 2: Sunlit Mandala",
+      name: "Level 2: Split-Lane Mandala",
       isTutorial: false,
+      splitLanes: true,
+      pressureMode: true,
+      heatRate: 1.35,
       jointCount: 4,
-      alignTol: 0.09,
-      radiusTol: 0.06,
+      alignTol: 0.065,
+      radiusTol: 0.045,
       rings: [
-        { inner: 0.68, outer: 0.94, count: 32, speed: -0.03, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.orangeAmber, PALETTE.greenSage, PALETTE.orangeCopper] },
-        { inner: 0.40, outer: 0.66, count: 20, speed: 0.05, shape: "lancet", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenEmerald] },
-        { inner: 0.16, outer: 0.38, count: 10, speed: -0.08, shape: "diamond", colors: [PALETTE.greenJade, PALETTE.goldWarm, PALETTE.orangeAmber] },
+        { inner: 0.68, outer: 0.94, count: 32, speed: -0.045, shape: "diamond", colors: [PALETTE.goldWarm, PALETTE.orangeAmber, PALETTE.greenSage, PALETTE.orangeCopper] },
+        { inner: 0.40, outer: 0.66, count: 20, speed: 0.07, shape: "lancet", colors: [PALETTE.orangeTangerine, PALETTE.goldPale, PALETTE.greenEmerald] },
+        { inner: 0.16, outer: 0.38, count: 10, speed: -0.1, shape: "diamond", colors: [PALETTE.greenJade, PALETTE.goldWarm, PALETTE.orangeAmber] },
       ],
       oculusColor: PALETTE.orangeAmber,
       glowColors: ["rgba(244, 162, 97, 0.28)", "rgba(233, 196, 106, 0.18)", "rgba(30, 89, 72, 0.12)"],
@@ -112,8 +115,11 @@
   function initNetwork() {
     const stage = STAGES[state.stageIndex];
     const count = stage.jointCount;
+    const splitAngles = [Math.PI - 0.45, Math.PI + 0.45, -0.45, 0.45];
     state.joints = Array.from({ length: count }, (_, i) => {
-      const targetAngle = (i * Math.PI * 2) / count + Math.PI / 4;
+      const targetAngle = stage.splitLanes
+        ? splitAngles[i % splitAngles.length]
+        : (i * Math.PI * 2) / count + Math.PI / 4;
       const offset = (i % 2 === 0 ? 1 : -1) * (0.35 + i * 0.1);
       const startRadius = 0.52 + (i % 2) * 0.14;
       return {
@@ -198,12 +204,14 @@
 
   function updateThermal(dt) {
     const th = state.thermal;
+    const stage = STAGES[state.stageIndex];
+    const rate = stage.heatRate || 1;
     // Heat rises with instability & active bending, cools toward ambient when balanced
     let bendLoad = 0;
     for (const j of state.joints) {
       bendLoad += Math.abs(j.bend);
     }
-    const heatGen = state.beam.instability * 22 + bendLoad * 4.5;
+    const heatGen = (state.beam.instability * 22 + bendLoad * 4.5) * rate;
     const cooling = (th.temp - th.ambient) * 0.28;
     th.temp = Math.max(th.ambient, Math.min(th.max, th.temp + (heatGen - cooling) * dt));
 
@@ -238,7 +246,8 @@
   }
 
   function updateBeam(dt) {
-    let torque = 0;
+    const stage = STAGES[state.stageIndex];
+    let torque = stage.pressureMode ? Math.sin(state.time * 1.9) * 0.14 : 0;
     for (const j of state.joints) {
       const angleErr = normalizeAngleDiff(j.angle, j.targetAngle);
       const radErr = j.jointRadiusRatio - j.targetRadiusRatio;
@@ -422,11 +431,31 @@
     ctx.restore();
 
     if (state.isPlaying) {
+      renderSplitLanes(cx, cy, maxR);
       renderActivationZones(cx, cy, maxR);
       renderCircuitLatches(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
     }
+  }
+
+  function renderSplitLanes(cx, cy, maxR) {
+    const stage = STAGES[state.stageIndex];
+    if (!stage.splitLanes) return;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Center metallic divider separating left and right lanes
+    ctx.beginPath();
+    ctx.moveTo(0, -maxR * 0.9);
+    ctx.lineTo(0, maxR * 0.9);
+    ctx.strokeStyle = PALETTE.metalMid;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   function renderCircuitLatches(cx, cy, maxR) {
