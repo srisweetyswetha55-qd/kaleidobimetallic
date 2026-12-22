@@ -279,11 +279,50 @@
       j.desiredBend *= Math.exp(-3.5 * dt);
     }
     updateAlignmentStatus();
+    enforceGameRules(dt);
     updateBeam(dt);
     updateThermal(dt);
     updateDanger(dt);
     updateTimer(dt);
     updateTutorialBanner();
+  }
+
+  function enforceGameRules(dt) {
+    // 1. Stage boundaries & pivot clearance
+    const minRadius = 0.32; // Clears pivot hub (0.24) + oculus (0.13)
+    const maxRadius = 0.86; // Stays inside decorative outer border (0.94)
+    for (const j of state.joints) {
+      j.desiredRadiusRatio = Math.max(minRadius, Math.min(maxRadius, j.desiredRadiusRatio));
+      j.jointRadiusRatio = Math.max(minRadius, Math.min(maxRadius, j.jointRadiusRatio));
+    }
+
+    // 2. Shard-to-shard collision separation (normalized space)
+    const minSep = 0.13;
+    for (let i = 0; i < state.joints.length; i++) {
+      for (let k = i + 1; k < state.joints.length; k++) {
+        const a = state.joints[i];
+        const b = state.joints[k];
+        const ax = Math.cos(a.angle) * a.jointRadiusRatio;
+        const ay = Math.sin(a.angle) * a.jointRadiusRatio;
+        const bx = Math.cos(b.angle) * b.jointRadiusRatio;
+        const by = Math.sin(b.angle) * b.jointRadiusRatio;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.0001 && dist < minSep) {
+          const push = (minSep - dist) * 0.5;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          a.desiredAngle = Math.atan2(ay - ny * push, ax - nx * push);
+          b.desiredAngle = Math.atan2(by + ny * push, bx + nx * push);
+        }
+      }
+    }
+
+    // 3. Crystal safety rule: extreme beam tilt / crystal slip adds danger
+    if (Math.abs(state.beam.crystalOffset) > 0.68 || state.beam.instability > 0.9) {
+      state.danger = Math.min(100, state.danger + 10 * dt);
+    }
   }
 
   function updateTimer(dt) {
