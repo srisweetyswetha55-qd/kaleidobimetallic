@@ -113,6 +113,8 @@
         bend: 0,
         desiredBend: 0,
         aligned: false,
+        latchActive: false,
+        latchPulse: 0,
       };
     });
     updateAlignmentStatus();
@@ -180,6 +182,18 @@
     if (heatStatus) {
       const tag = th.latchTriggered ? " [LATCHED]" : th.temp >= th.warning ? " [WARN]" : "";
       heatStatus.textContent = `Heat: ${Math.round(th.temp)}° / ${th.threshold}°${tag}`;
+    }
+
+    // Update circuit latch targets (require BOTH alignment and heat threshold)
+    for (const j of state.joints) {
+      const shouldActivate = j.aligned && th.latchTriggered;
+      if (shouldActivate && !j.latchActive) {
+        j.latchPulse = 1;
+      }
+      j.latchActive = shouldActivate;
+      if (j.latchPulse > 0) {
+        j.latchPulse = Math.max(0, j.latchPulse - dt * 1.6);
+      }
     }
   }
 
@@ -369,8 +383,73 @@
 
     if (state.isPlaying) {
       renderActivationZones(cx, cy, maxR);
+      renderCircuitLatches(cx, cy, maxR);
       renderBimetallicNetwork(cx, cy, maxR);
       renderTiltingBeam(cx, cy, maxR);
+    }
+  }
+
+  function renderCircuitLatches(cx, cy, maxR) {
+    const heatReady = state.thermal.latchTriggered;
+    for (const j of state.joints) {
+      const sx = cx + Math.cos(j.targetAngle) * maxR * j.targetRadiusRatio;
+      const sy = cy + Math.sin(j.targetAngle) * maxR * j.targetRadiusRatio;
+      const lx = cx + Math.cos(j.targetAngle) * maxR * 0.86;
+      const ly = cy + Math.sin(j.targetAngle) * maxR * 0.86;
+
+      ctx.save();
+
+      // Energy conduit from target socket to latch target
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(lx, ly);
+      if (j.latchActive) {
+        ctx.strokeStyle = PALETTE.greenJade;
+        ctx.lineWidth = 3.5;
+        ctx.globalAlpha = 0.95;
+      } else {
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = j.aligned || heatReady ? PALETTE.goldPale : PALETTE.metalDark;
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.45;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Expanding activation pulse
+      if (j.latchPulse > 0) {
+        ctx.beginPath();
+        ctx.arc(lx, ly, 14 + (1 - j.latchPulse) * 26, 0, Math.PI * 2);
+        ctx.strokeStyle = PALETTE.goldPale;
+        ctx.globalAlpha = j.latchPulse * 0.85;
+        ctx.lineWidth = 3 * j.latchPulse;
+        ctx.stroke();
+      }
+
+      // Latch target diamond housing
+      ctx.translate(lx, ly);
+      ctx.rotate(j.targetAngle);
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-11, 0);
+      ctx.lineTo(0, -9);
+      ctx.closePath();
+
+      ctx.fillStyle = j.latchActive
+        ? PALETTE.greenJade
+        : j.aligned || heatReady
+        ? PALETTE.orangeAmber
+        : PALETTE.leadDark;
+      ctx.globalAlpha = j.latchActive ? 0.95 : 0.75;
+      ctx.fill();
+
+      ctx.strokeStyle = j.latchActive ? PALETTE.metalLight : PALETTE.metalMid;
+      ctx.lineWidth = j.latchActive ? 2.5 : 1.5;
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+
+      ctx.restore();
     }
   }
 
